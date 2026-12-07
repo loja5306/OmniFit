@@ -1,6 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { workoutService } from "../services/workoutService";
-import type { WorkoutSetRequest } from "../types/workoutTypes";
+import {
+  type WorkoutResponse,
+  type WorkoutSetRequest,
+} from "../types/workoutTypes";
 
 export function useUpdateWorkoutSet(workoutId: string) {
   const queryClient = useQueryClient();
@@ -22,7 +25,24 @@ export function useUpdateWorkoutSet(workoutId: string) {
         request,
       ),
     scope: { id: `workout-${workoutId}` },
-    onSuccess: () => {
+    onSuccess: (updatedSet) => {
+      queryClient.setQueryData<WorkoutResponse>(
+        ["workouts", workoutId],
+        (workout) =>
+          workout && {
+            ...workout,
+            workoutExercises: workout.workoutExercises.map((exercise) =>
+              exercise.id !== updatedSet.workoutExerciseId
+                ? exercise
+                : {
+                    ...exercise,
+                    workoutSets: exercise.workoutSets.map((set) =>
+                      set.id === updatedSet.id ? updatedSet : set,
+                    ),
+                  },
+            ),
+          },
+      );
       return queryClient.invalidateQueries({ queryKey: ["workouts"] });
     },
   });

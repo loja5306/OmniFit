@@ -138,7 +138,7 @@ const WorkoutSetRow = ({
           <label>
             <input
               type="checkbox"
-              className="peer hidden"
+              className="peer sr-only"
               checked={isSaved}
               onChange={handleUpdateWorkoutSet}
               disabled={
