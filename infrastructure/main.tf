@@ -9,6 +9,15 @@ terraform {
       version = "~> 5.0"
     }
   }
+
+  backend "s3" {
+    bucket = "omnifit-terraform-state"
+    key = "omnifit/terraform.tfstate"
+    region = "eu-west-2"
+    profile = "terraform"
+    encrypt = true
+    use_lockfile = true
+  }
 }
 
 provider "aws" {
