@@ -31,8 +31,8 @@ resource "aws_iam_role_policy" "ec2_ssm_read_policy" {
         Resource = "arn:aws:ssm:eu-west-2:*:parameter/omnifit/*"
       },
       {
-        Effect   = "Allow"
-        Action   = [
+        Effect = "Allow"
+        Action = [
           "ecr:GetDownloadUrlForLayer",
           "ecr:BatchGetImage",
           "ecr:GetAuthorizationToken"
@@ -40,9 +40,9 @@ resource "aws_iam_role_policy" "ec2_ssm_read_policy" {
         Resource = "*"
       },
       {
-        "Effect": "Allow",
-        "Action": "s3:GetObject",
-        "Resource": "arn:aws:s3:::omnifit-db-migrations/*"
+        "Effect" : "Allow",
+        "Action" : "s3:GetObject",
+        "Resource" : "arn:aws:s3:::omnifit-db-migrations/*"
       }
     ]
   })

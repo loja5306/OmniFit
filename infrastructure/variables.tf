@@ -1,20 +1,20 @@
 variable "aws_region" {
-  type = string
+  type    = string
   default = "eu-west-2"
 }
 
 variable "ec2_public_key" {
-  type        = string
-  sensitive   = true
+  type      = string
+  sensitive = true
 }
 
 variable "cloudflare_api_token" {
-  type = string
+  type      = string
   sensitive = true
 }
 
 variable "frontend_domain" {
-  type = string
+  type    = string
   default = "omnifit.lukeatkinson.dev"
 }
 
