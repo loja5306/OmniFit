@@ -1,9 +1,11 @@
 using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using Npgsql;
 using OmniFit.Api.Extensions;
 using OmniFit.Api.HealthChecks;
 using OmniFit.Api.Middleware;
@@ -31,8 +33,13 @@ builder.Services.AddIdentityCore<IdentityUser>(options =>
 .AddRoles<IdentityRole>()
 .AddEntityFrameworkStores<AppDbContext>();
 
+var connectionString = new NpgsqlConnectionStringBuilder(builder.Configuration.GetConnectionString("DefaultConnection"))
+{
+    Timeout = 30
+}.ConnectionString;
+
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure()));
 
 builder.Services.AddScoped<IWorkoutService, WorkoutService>();
 builder.Services.AddScoped<IWorkoutRepository, WorkoutRepository>();
@@ -59,7 +66,7 @@ builder.Services.AddControllers()
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 builder.Services.AddHealthChecks()
-    .AddCheck<DatabaseHealthCheck>(DatabaseHealthCheck.Name);
+    .AddCheck<DatabaseHealthCheck>(DatabaseHealthCheck.Name, tags: ["db"]);
 
 JsonWebTokenHandler.DefaultInboundClaimTypeMap.Clear();
 builder.Services.AddAuthentication(options =>
@@ -83,7 +90,14 @@ builder.Services.AddAuthentication(options =>
 
 var app = builder.Build();
 
-app.MapHealthChecks("health");
+app.MapHealthChecks("health", new HealthCheckOptions
+{
+    Predicate = _ => false
+});
+app.MapHealthChecks("health/db", new HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("db")
+});
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
