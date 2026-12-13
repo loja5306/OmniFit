@@ -50,3 +50,12 @@ module "frontend" {
     aws.us_east_1 = aws.us_east_1
   }
 }
+
+module "database" {
+  source      = "./modules/database"
+  subnet_ids  = module.network.private_subnet_ids
+  vpc_id      = module.network.vpc_id
+  name        = "omnifit"
+  db_user     = var.db_user
+  db_password = var.db_password
+}
