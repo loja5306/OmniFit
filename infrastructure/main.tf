@@ -72,3 +72,10 @@ module "backend" {
   db_host      = module.database.endpoint
   db_port      = module.database.port
 }
+
+module "cost_management" {
+  source = "./modules/cost_management"
+  name = "omnifit"
+  monthly_limit = 10
+  alert_email = "lukeatkinson0601@gmail.com"
+}

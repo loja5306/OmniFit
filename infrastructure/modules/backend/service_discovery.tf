@@ -15,6 +15,4 @@ resource "aws_service_discovery_service" "main" {
       ttl  = 10
     }
   }
-
-  health_check_custom_config {}
 }
