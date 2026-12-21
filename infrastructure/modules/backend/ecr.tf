@@ -1,5 +1,5 @@
 resource "aws_ecr_repository" "backend" {
-  name = "omnifit-backend"
+  name = "${var.name}-backend"
 
   image_tag_mutability = "MUTABLE"
 
