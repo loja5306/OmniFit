@@ -74,8 +74,8 @@ module "backend" {
 }
 
 module "cost_management" {
-  source = "./modules/cost_management"
-  name = "omnifit"
+  source        = "./modules/cost_management"
+  name          = "omnifit"
   monthly_limit = 10
-  alert_email = "lukeatkinson0601@gmail.com"
+  alert_email   = "lukeatkinson0601@gmail.com"
 }
