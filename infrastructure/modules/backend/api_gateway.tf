@@ -26,6 +26,11 @@ resource "aws_apigatewayv2_route" "main" {
   target    = "integrations/${aws_apigatewayv2_integration.main.id}"
 }
 
+resource "aws_cloudwatch_log_group" "api_gateway" {
+  name              = "/aws/apigateway/${var.name}"
+  retention_in_days = 7
+}
+
 resource "aws_apigatewayv2_stage" "main" {
   api_id      = aws_apigatewayv2_api.main.id
   name        = "$default"
@@ -34,6 +39,18 @@ resource "aws_apigatewayv2_stage" "main" {
   default_route_settings {
     throttling_burst_limit = 100
     throttling_rate_limit  = 50
+  }
+
+  access_log_settings {
+    destination_arn = aws_cloudwatch_log_group.api_gateway.arn
+    format = jsonencode({
+      requestId               = "$context.requestId"
+      sourceIp                = "$context.identity.sourceIp"
+      httpMethod              = "$context.httpMethod"
+      path                    = "$context.path"
+      status                  = "$context.status"
+      integrationErrorMessage = "$context.integrationErrorMessage"
+    })
   }
 }
 
