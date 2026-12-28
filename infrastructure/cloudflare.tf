@@ -36,3 +36,12 @@ resource "cloudflare_dns_record" "backend" {
   proxied = true
   ttl     = 1
 }
+
+resource "cloudflare_dns_record" "backend_cert_validation" {
+  zone_id = data.cloudflare_zone.main.zone_id
+  name    = trimsuffix(module.backend.certificate_validation_record.resource_record_name, ".")
+  type    = "CNAME"
+  content = trimsuffix(module.backend.certificate_validation_record.resource_record_value, ".")
+  proxied = false
+  ttl     = 1
+}

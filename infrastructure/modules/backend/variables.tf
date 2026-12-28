@@ -44,3 +44,11 @@ variable "aws_region" {
 variable "public_subnet_id" {
   type = string
 }
+
+variable "private_subnet_ids" {
+  type = list(string)
+}
+
+variable "api_domain" {
+  type = string
+}

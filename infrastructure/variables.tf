@@ -37,3 +37,8 @@ variable "admin_ip" {
   type      = string
   sensitive = true
 }
+
+variable "api_domain" {
+  type    = string
+  default = "api-omnifit.lukeatkinson.dev"
+}
