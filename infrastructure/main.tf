@@ -83,3 +83,15 @@ module "cost_management" {
   monthly_limit = 10
   alert_email   = "lukeatkinson0601@gmail.com"
 }
+
+module "cicd" {
+  source                                          = "./modules/cicd"
+  name                                            = "omnifit"
+  github_user                                     = "loja5306"
+  github_repo                                     = "OmniFit"
+  ecr_repository_arn                              = module.backend.ecr_repository_arn
+  ecs_cluster_arn                                 = module.backend.ecs_cluster_arn
+  ecs_service_arn                                 = module.backend.ecs_service_arn
+  ecs_execution_role_arn                          = module.backend.ecs_execution_role_arn
+  migrations_task_definition_arn_without_revision = module.backend.migrations_task_definition_arn_without_revision
+}
