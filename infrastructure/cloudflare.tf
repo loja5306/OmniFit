@@ -25,14 +25,14 @@ resource "cloudflare_dns_record" "main" {
 resource "cloudflare_zone_setting" "ssl" {
   zone_id    = data.cloudflare_zone.main.zone_id
   setting_id = "ssl"
-  value      = "flexible"
+  value      = "strict"
 }
 
 resource "cloudflare_dns_record" "backend" {
   zone_id = data.cloudflare_zone.main.zone_id
-  name    = "api-omnifit"
-  type    = "A"
-  content = aws_eip.main.public_ip
+  name    = var.api_domain
+  type    = "CNAME"
+  content = module.backend.api_gateway_target_domain_name
   proxied = true
   ttl     = 1
 }
