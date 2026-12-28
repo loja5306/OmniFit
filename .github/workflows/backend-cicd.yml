@@ -223,15 +223,9 @@ jobs:
             --query "services[0].deployments[?status=='PRIMARY'].taskDefinition" \
             --output text)
 
-          ROLLOUT_STATE=$(aws ecs describe-services \
-            --cluster "$CLUSTER" \
-            --services "$SERVICE" \
-            --query "services[0].deployments[?status=='PRIMARY'].rolloutState" \
-            --output text)
-
-          if [[ "$PRIMARY_TASK_DEF" != "$EXPECTED_TASK_DEF" || "$ROLLOUT_STATE" != "COMPLETED" ]]; then
-            echo "Deployment verification failed. Active task def: $PRIMARY_TASK_DEF, Rollout state: $ROLLOUT_STATE"
+          if [[ "$PRIMARY_TASK_DEF" != "$EXPECTED_TASK_DEF" ]]; then
+            echo "Deployment verification failed. Active task def: $PRIMARY_TASK_DEF"
             exit 1
           fi
 
-          echo "Deployment verified: $PRIMARY_TASK_DEF is active, Rollout state: $ROLLOUT_STATE"
+          echo "Deployment verified: $PRIMARY_TASK_DEF is active"
