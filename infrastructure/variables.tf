@@ -3,11 +3,6 @@ variable "aws_region" {
   default = "eu-west-2"
 }
 
-variable "ec2_public_key" {
-  type      = string
-  sensitive = true
-}
-
 variable "cloudflare_api_token" {
   type      = string
   sensitive = true
@@ -29,11 +24,6 @@ variable "db_password" {
 }
 
 variable "jwt_key" {
-  type      = string
-  sensitive = true
-}
-
-variable "admin_ip" {
   type      = string
   sensitive = true
 }
