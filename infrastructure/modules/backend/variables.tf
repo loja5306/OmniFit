@@ -36,3 +36,11 @@ variable "db_host" {
 variable "db_port" {
   type = string
 }
+
+variable "aws_region" {
+  type = string
+}
+
+variable "public_subnet_id" {
+  type = string
+}

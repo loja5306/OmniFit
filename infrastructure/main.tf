@@ -61,16 +61,18 @@ module "database" {
 }
 
 module "backend" {
-  source       = "./modules/backend"
-  name         = "omnifit"
-  db_user      = var.db_user
-  db_password  = var.db_password
-  jwt_key      = var.jwt_key
-  frontend_url = "https://${var.frontend_domain}"
-  vpc_id       = module.network.vpc_id
-  db_sg_id     = module.database.security_group_id
-  db_host      = module.database.endpoint
-  db_port      = module.database.port
+  source           = "./modules/backend"
+  name             = "omnifit"
+  db_user          = var.db_user
+  db_password      = var.db_password
+  jwt_key          = var.jwt_key
+  frontend_url     = "https://${var.frontend_domain}"
+  vpc_id           = module.network.vpc_id
+  db_sg_id         = module.database.security_group_id
+  db_host          = module.database.endpoint
+  db_port          = module.database.port
+  aws_region       = var.aws_region
+  public_subnet_id = module.network.public_subnet_id
 }
 
 module "cost_management" {
