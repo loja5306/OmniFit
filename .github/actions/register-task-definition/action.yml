@@ -1,0 +1,48 @@
+name: Register Task Definition
+description: Retrieves the latest task definition, updates the container image and registers a new version
+
+inputs:
+  task-definition-family:
+    required: true
+  container-name:
+    required: true
+  image-uri:
+    required: true
+
+outputs:
+  task-definition-arn:
+    value: ${{ steps.register.outputs.task_definition_arn }}
+
+runs:
+  using: composite
+  steps:
+    - name: Get Current Task Definition
+      shell: bash
+      env:
+        TASK_DEFINITION_FAMILY: ${{ inputs.task-definition-family }}
+      run: |
+        aws ecs describe-task-definition \
+          --task-definition "$TASK_DEFINITION_FAMILY" \
+          --query "taskDefinition" \
+          | jq 'del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities, .registeredAt, .registeredBy, .deregisteredAt)' \
+        > task-def.json
+
+    - name: Render Task Definition
+      id: render
+      uses: aws-actions/amazon-ecs-render-task-definition@v1
+      with:
+        task-definition: task-def.json
+        container-name: ${{ inputs.container-name }}
+        image: ${{ inputs.image-uri }}
+
+    - name: Register New Task Definition
+      id: register
+      shell: bash
+      env:
+        TASK_DEFINITION_FILE: ${{ steps.render.outputs.task-definition }}
+      run: |
+        ARN=$(aws ecs register-task-definition \
+          --cli-input-json "file://$TASK_DEFINITION_FILE" \
+          --query "taskDefinition.taskDefinitionArn" \
+          --output text)
+        echo "task_definition_arn=$ARN" >> "$GITHUB_OUTPUT"

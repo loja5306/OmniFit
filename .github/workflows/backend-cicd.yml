@@ -6,65 +6,229 @@ on:
       - main
     paths:
       - backend/**
+  pull_request:
+    branches:
+      - main
+    paths:
+      - backend/**
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  backend-ci:
-    name: Backend CI
+  test:
+    name: Test API
     runs-on: ubuntu-24.04-arm
     defaults:
       run:
         working-directory: backend
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout Repository
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-dotnet@v4
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.x"
 
-      - run: dotnet restore
+      - name: Restore API
+        run: dotnet restore
 
-      - run: dotnet build --no-restore
+      - name: Build API
+        run: dotnet build --no-restore
 
-      - run: dotnet test --no-restore --no-build
+      - name: Run Tests
+        run: dotnet test --no-build --no-restore
 
-      - run: dotnet tool install --global dotnet-ef
-
-      - run: dotnet ef migrations script --idempotent --project src/OmniFit.Api/OmniFit.Api.csproj -o migrations.sql
-
-      - uses: aws-actions/configure-aws-credentials@v4
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: eu-west-2
-
-      - uses: aws-actions/amazon-ecr-login@v2
-
-      - run: docker build -t ${{ secrets.ECR_REGISTRY }}/omnifit-backend:latest .
-      - run: docker push ${{ secrets.ECR_REGISTRY }}/omnifit-backend:latest
-      - run: aws s3 cp migrations.sql s3://omnifit-db-migrations/migrations.sql
-
-  backend-cd:
-    name: Backend CD
-    needs: backend-ci
+  build:
+    name: Build & Push API Image
+    needs: test
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04-arm
+    permissions:
+      id-token: write
+      contents: read
+    defaults:
+      run:
+        working-directory: backend
+    outputs:
+      image_uri: ${{ steps.push.outputs.image_uri }}
 
     steps:
-      - uses: aws-actions/configure-aws-credentials@v4
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: eu-west-2
+      - name: Checkout Repository
+        uses: actions/checkout@v4
 
-      - run: |
-          aws ssm send-command \
-            --instance-ids ${{ secrets.EC2_INSTANCE_ID }} \
-            --document-name "AWS-RunShellScript" \
-            --parameters 'commands=[
-            "aws s3 cp s3://omnifit-db-migrations/migrations.sql /opt/omnifit/migrations.sql",
-            "cd /opt/omnifit && docker compose cp migrations.sql db:/migrations.sql",
-            "cd /opt/omnifit && docker compose exec -T db sh -c \"psql -U \$POSTGRES_USER -d \$POSTGRES_DB -f /migrations.sql\"",
-            "aws ecr get-login-password --region eu-west-2 | docker login --username AWS --password-stdin ${{ secrets.ECR_REGISTRY }}",
-            "docker pull ${{ secrets.ECR_REGISTRY }}/omnifit-backend:latest",
-            "cd /opt/omnifit && docker compose up -d --no-deps backend"
-            ]'
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Login to ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build & Push Image to ECR
+        id: push
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          IMAGE_URI=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+          docker build -t $IMAGE_URI .
+          docker push $IMAGE_URI
+          echo "image_uri=$IMAGE_URI" >> "$GITHUB_OUTPUT"
+
+  migrate:
+    name: Apply Migrations
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      image_uri: ${{ needs.build.outputs.image_uri }}
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Register Migrations Task Definition
+        id: register-task-definition
+        uses: ./.github/actions/register-task-definition
+        with:
+          task-definition-family: ${{ vars.MIGRATIONS_TASK_DEFINITION_FAMILY }}
+          container-name: ${{ vars.MIGRATIONS_CONTAINER_NAME }}
+          image-uri: ${{ needs.build.outputs.image_uri }}
+
+      - name: Run Migrations Task
+        id: run-migrations
+        env:
+          CLUSTER: ${{ vars.ECS_CLUSTER }}
+          TASK_DEF_ARN: ${{ steps.register-task-definition.outputs.task-definition-arn }}
+          SUBNETS: ${{ vars.ECS_SUBNETS }}
+          SECURITY_GROUPS: ${{ vars.ECS_SECURITY_GROUPS }}
+        run: |
+          TASK_ARN=$(aws ecs run-task \
+            --cluster "$CLUSTER" \
+            --task-definition "$TASK_DEF_ARN" \
+            --capacity-provider-strategy "capacityProvider=FARGATE_SPOT,weight=1" \
+            --network-configuration "awsvpcConfiguration={subnets=[$SUBNETS],securityGroups=[$SECURITY_GROUPS],assignPublicIp=ENABLED}" \
+            --query "tasks[0].taskArn" \
+            --output text)
+
+          echo "task_arn=$TASK_ARN" >> "$GITHUB_OUTPUT"
+
+      - name: Wait for Migrations Task to Finish
+        env:
+          CLUSTER: ${{ vars.ECS_CLUSTER }}
+          TASK_ARN: ${{ steps.run-migrations.outputs.task_arn }}
+        run: |
+          aws ecs wait tasks-stopped \
+            --cluster "$CLUSTER" \
+            --tasks "$TASK_ARN"
+
+      - name: Verify Migrations Task Exit Code
+        env:
+          CLUSTER: ${{ vars.ECS_CLUSTER }}
+          TASK_ARN: ${{ steps.run-migrations.outputs.task_arn }}
+          CONTAINER_NAME: ${{ vars.MIGRATIONS_CONTAINER_NAME }}
+        run: |
+          EXIT_CODE=$(aws ecs describe-tasks \
+            --cluster "$CLUSTER" \
+            --tasks "$TASK_ARN" \
+            --query "tasks[0].containers[?name=='$CONTAINER_NAME'].exitCode" \
+            --output text)
+
+          if [ "$EXIT_CODE" != "0" ]; then
+            STOPPED_REASON=$(aws ecs describe-tasks \
+              --cluster "$CLUSTER" \
+              --tasks "$TASK_ARN" \
+              --query "tasks[0].stoppedReason" \
+              --output text)
+            echo "Migrations failed (exit code: $EXIT_CODE). Reason: $STOPPED_REASON"
+            exit 1
+          fi
+
+          echo "Migrations completed successfully (exit code 0)"
+
+  deploy:
+    name: Deploy API
+    needs: migrate
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Register API Task Definition
+        id: register-task-definition
+        uses: ./.github/actions/register-task-definition
+        with:
+          task-definition-family: ${{ vars.API_TASK_DEFINITION_FAMILY }}
+          container-name: ${{ vars.API_CONTAINER_NAME }}
+          image-uri: ${{ needs.migrate.outputs.image_uri }}
+
+      - name: Deploy API
+        env:
+          CLUSTER: ${{ vars.ECS_CLUSTER }}
+          SERVICE: ${{ vars.API_SERVICE_NAME }}
+          TASK_DEF_ARN: ${{ steps.register-task-definition.outputs.task-definition-arn }}
+        run: |
+          aws ecs update-service \
+            --cluster "$CLUSTER" \
+            --service "$SERVICE" \
+            --task-definition "$TASK_DEF_ARN" \
+            --force-new-deployment
+
+      - name: Wait for Deployment to Finish
+        env:
+          CLUSTER: ${{ vars.ECS_CLUSTER }}
+          SERVICE: ${{ vars.API_SERVICE_NAME }}
+        run: |
+          aws ecs wait services-stable \
+            --cluster "$CLUSTER" \
+            --services "$SERVICE"
+
+      - name: Verify Deployment is Successful
+        env:
+          CLUSTER: ${{ vars.ECS_CLUSTER }}
+          SERVICE: ${{ vars.API_SERVICE_NAME }}
+          EXPECTED_TASK_DEF: ${{ steps.register-task-definition.outputs.task-definition-arn }}
+        run: |
+          PRIMARY_TASK_DEF=$(aws ecs describe-services \
+            --cluster "$CLUSTER" \
+            --services "$SERVICE" \
+            --query "services[0].deployments[?status=='PRIMARY'].taskDefinition" \
+            --output text)
+
+          ROLLOUT_STATE=$(aws ecs describe-services \
+            --cluster "$CLUSTER" \
+            --services "$SERVICE" \
+            --query "services[0].deployments[?status=='PRIMARY'].rolloutState" \
+            --output text)
+
+          if [[ "$PRIMARY_TASK_DEF" != "$EXPECTED_TASK_DEF" || "$ROLLOUT_STATE" != "COMPLETED" ]]; then
+            echo "Deployment verification failed. Active task def: $PRIMARY_TASK_DEF, Rollout state: $ROLLOUT_STATE"
+            exit 1
+          fi
+
+          echo "Deployment verified: $PRIMARY_TASK_DEF is active, Rollout state: $ROLLOUT_STATE"
