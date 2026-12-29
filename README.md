@@ -1,6 +1,6 @@
 # OmniFit
 
-OmniFit is a full-stack workout tracker. Start a workout, log the reps and weight for each set, then complete it.
+OmniFit is a full-stack workout tracker that allows a user to start a workout, log the reps and weight for each set, then complete it.
 
 I built this to take an application all the way to production myself, from the React frontend and .NET API to provisioning the AWS infrastructure with Terraform.
 
