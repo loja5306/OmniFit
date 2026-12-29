@@ -44,7 +44,7 @@ namespace OmniFit.Api.Controllers
             return Ok(exercise);
         }
 
-        [Authorize]
+        [Authorize(Roles = "Admin")]
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] ExerciseRequest request)
         {
@@ -55,7 +55,7 @@ namespace OmniFit.Api.Controllers
             return CreatedAtAction(nameof(GetById), new { id }, id);
         }
 
-        [Authorize]
+        [Authorize(Roles = "Admin")]
         [HttpPut("{id}")]
         public async Task<IActionResult> Update([FromRoute] Guid id, [FromBody] ExerciseRequest request)
         {
@@ -71,7 +71,7 @@ namespace OmniFit.Api.Controllers
             return Ok(updatedExercise);
         }
 
-        [Authorize]
+        [Authorize(Roles = "Admin")]
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete([FromRoute] Guid id)
         {
