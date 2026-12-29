@@ -1,16 +1,24 @@
 import { createContext, useContext, useState } from "react";
 import type { AuthContextType } from "../types/authTypes";
-import { TOKEN_KEY } from "../utils/constants";
+import { TOKEN_KEY, ROLE_CLAIM } from "../utils/constants";
 import { useQueryClient } from "@tanstack/react-query";
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
-function parseEmailFromToken(token: string): string | null {
+function parseToken(token: string | null): {
+  email: string | null;
+  roles: string[];
+} {
   try {
+    if (!token) return { email: null, roles: [] };
     const payload = JSON.parse(atob(token.split(".")[1]));
-    return payload.sub ?? payload.email ?? null;
+    const roles = payload?.[ROLE_CLAIM];
+    return {
+      email: payload.email ?? null,
+      roles: Array.isArray(roles) ? roles : roles ? [roles] : [],
+    };
   } catch {
-    return null;
+    return { email: null, roles: [] };
   }
 }
 
@@ -20,7 +28,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.getItem(TOKEN_KEY),
   );
 
-  const email = token ? parseEmailFromToken(token) : null;
+  const { email, roles } = parseToken(token);
   const isAuthenticated = token !== null;
 
   const login = (newToken: string) => {
@@ -35,9 +43,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setToken(null);
   };
 
+  const isAdmin = roles.includes("Admin");
+
   return (
     <AuthContext.Provider
-      value={{ token, email, isAuthenticated, login, logout }}
+      value={{ token, email, roles, isAdmin, isAuthenticated, login, logout }}
     >
       {children}
     </AuthContext.Provider>

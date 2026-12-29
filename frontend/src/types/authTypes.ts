@@ -15,6 +15,8 @@ export interface AuthResponse {
 export interface AuthContextType {
   token: string | null;
   email: string | null;
+  roles: string[];
+  isAdmin: boolean;
   isAuthenticated: boolean;
   login: (token: string) => void;
   logout: () => void;

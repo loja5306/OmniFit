@@ -40,6 +40,19 @@ namespace OmniFit.Api.Tests.Integration.Controllers
         }
 
         [Fact]
+        public async Task Create_ReturnsForbidden_WhenUserIsNotAnAdmin()
+        {
+            //Arrange
+            var exercise = new ExerciseRequest("Bench Press", "Chest Exercise");
+
+            //Act
+            var response = await _userClient.PostAsJsonAsync("/Exercises", exercise);
+
+            //Assert
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+
+        [Fact]
         public async Task Create_ReturnsValidationError_WhenExerciseIsInvalid()
         {
             //Arrange
@@ -156,6 +169,23 @@ namespace OmniFit.Api.Tests.Integration.Controllers
         }
 
         [Fact]
+        public async Task Update_ReturnsForbidden_WhenUserIsNotAnAdmin()
+        {
+            //Arrange
+            var exercise = new ExerciseRequest("Bench Press", "Chest Exercise");
+            var updatedExercise = new ExerciseRequest("Squat", "Quad Exercise");
+
+            var createResponse = await _adminClient.PostAsJsonAsync("/Exercises", exercise);
+            var id = await createResponse.Content.ReadFromJsonAsync<Guid>();
+
+            //Act
+            var updateResponse = await _userClient.PutAsJsonAsync($"/Exercises/{id}", updatedExercise);
+
+            //Assert
+            updateResponse.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+
+        [Fact]
         public async Task Update_ReturnsValidationError_WhenExerciseExistsAndRequestIsInvalid()
         {
             //Arrange
@@ -204,10 +234,26 @@ namespace OmniFit.Api.Tests.Integration.Controllers
             var id = await createResponse.Content.ReadFromJsonAsync<Guid>();
 
             //Act
-            var updateResponse = await _adminClient.DeleteAsync($"/Exercises/{id}");
+            var deleteResponse = await _adminClient.DeleteAsync($"/Exercises/{id}");
 
             //Assert
-            updateResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);
+            deleteResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        }
+
+        [Fact]
+        public async Task Delete_ReturnsForbidden_WhenUserIsNotAnAdmin()
+        {
+            //Arrange
+            var exercise = new ExerciseRequest("Bench Press", "Chest Exercise");
+
+            var createResponse = await _adminClient.PostAsJsonAsync("/Exercises", exercise);
+            var id = await createResponse.Content.ReadFromJsonAsync<Guid>();
+
+            //Act
+            var deleteResponse = await _userClient.DeleteAsync($"/Exercises/{id}");
+
+            //Assert
+            deleteResponse.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         }
 
         [Fact]
@@ -217,10 +263,10 @@ namespace OmniFit.Api.Tests.Integration.Controllers
             var id = Guid.NewGuid();
 
             //Act
-            var updateResponse = await _adminClient.DeleteAsync($"/Exercises/{id}");
+            var deleteResponse = await _adminClient.DeleteAsync($"/Exercises/{id}");
 
             //Assert
-            updateResponse.StatusCode.Should().Be(HttpStatusCode.NotFound);
+            deleteResponse.StatusCode.Should().Be(HttpStatusCode.NotFound);
         }
 
         public Task InitializeAsync() => Task.CompletedTask;
