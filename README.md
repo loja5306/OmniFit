@@ -1,68 +1,94 @@
 # OmniFit
 
-A full-stack fitness tracking application for managing workouts and exercises.
+OmniFit is a full-stack workout tracker that allows a user to start a workout, log the reps and weight for each set, then complete it.
+
+I built this to take an application all the way to production myself, from the React frontend and .NET API to provisioning the AWS infrastructure with Terraform.
+
+**[Try it out here](https://omnifit.lukeatkinson.dev)**
 
 ## Tech Stack
 
-| Layer | Technology |
-|-------|-----------|
-| Backend | ASP.NET Core 10, Entity Framework |
-| Database | PostgreSQL 18 |
-| Auth | ASP.NET Identity + JWT |
-| Frontend | React 19, React Router, React Query, Tailwind CSS |
-| E2E Tests | Playwright |
-| Containerisation | Docker Compose |
+| Layer           | Technology                                                |
+| --------------- | --------------------------------------------------------- |
+| Backend         | ASP.NET Core 10, Entity Framework Core, FluentValidation  |
+| Frontend        | React 19, React Router, React Query, Tailwind CSS         |
+| Database        | PostgreSQL 18                                             |
+| Auth            | ASP.NET Identity + JWT Tokens                             |
+| Infrastructure  | AWS, Cloudflare DNS, Terraform                            |
+| Testing         | xUnit, TestContainers, Playwright                         |
+| CI/CD           | GitHub Actions                                            |
 
 ## Architecture Diagram
 
 ```mermaid
-graph TD
-    FE["Frontend (React/Vite)"]
-    BE["Backend (ASP.NET Core)"]
-    DB[(PostgreSQL)]
 
-    FE --> BE
-    BE --> DB
+graph LR
+   User([Browser])
+
+   subgraph AWS
+      CF[CloudFront] --> S3[(React app)]
+      GW[API Gateway] --> API[ECS Fargate: API]
+      API --> DB[(Aurora PostgreSQL)]
+      MIG[ECS Fargate: Migrations] --> DB
+      ECR[ECR images]
+   end
+
+   User --> CF
+   User --> GW
+   GHA[GitHub Actions] --> ECR
+   GHA --> MIG
+   GHA --> API
 ```
 
-## Getting Started
+## Run It Locally
 
-### Prerequisites
+You will need Docker Desktop.
 
-1. Docker Desktop
+1. Copy the example environment files:
 
-### Running Locally
+```bash
+cp .env.example .env
+cp frontend/.env.example frontend/.env
+```
 
-1. Copy the `.env.example` file in the root folder:
-   ```bash
-   cp .env.example .env
-   ```
-   This file contains the environment variables used to create the PostgreSQL database
+2. Create `/backend/src/OmniFit.Api/appsettings.Development.json`:
 
-2. Copy the `.env.example` file in the `/frontend` folder:
-   ```bash
-   cd frontend
-   cp .env.example .env
-   ```
-   This file contains a single environment variable for the url of the backend application. This should be `http://localhost:7223`.
+```json
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "Host=localhost;Port=5432;Database=your_db_name;Username=your_username;Password=your_password"
+  },
 
-3. Create an `appsettings.Development.json` file in the `/backend/src/OmniFit.Api` folder:
-   ```json
-   {
-      "ConnectionStrings": {
-         "DefaultConnection": "Host=localhost;Port=5432;Database=your_db_name;Username=your_username;Password=your_password"
-      },
-      "Jwt": {
-         "Key": "your_jwt_key",
-         "Issuer": "omnifit_api",
-         "Audience": "omnifit_web"
-      }
-   }
-   ```
+  "Jwt": {
+    "Key": "your_jwt_key_at_least_32_characters_long",
+    "Issuer": "omnifit_api",
+    "Audience": "omnifit_web"
+  }
+}
+```
 
-4. Start the application using docker compose:
-   ```bash
-   docker-compose up
-   ```
+3. Start everything:
 
-The backend will automatically apply database migrations on initial startup. The application will be available at `http://localhost:5173`.
+```bash
+docker-compose up --build
+```
+
+4. Open <http://localhost:5173> and register an account.
+
+## Run the Tests
+
+Backend tests require the .NET 10 SDK, as well as docker to be running:
+
+```bash
+cd backend
+dotnet test
+```
+
+End-to-end tests require Node.js and the API & Postgres container to be running in Docker:
+
+```bash
+cd e2e
+npm ci
+npx playwright install
+npm test
+```
