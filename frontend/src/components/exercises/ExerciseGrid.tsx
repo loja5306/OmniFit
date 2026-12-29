@@ -4,7 +4,7 @@ import AddExerciseModal from "./CreateExerciseModal";
 import { useState } from "react";
 import ExerciseCard from "./ExerciseCard";
 import PaginationControl from "../common/PaginationControl";
-import { useAuth } from "../../contexts/AuthContext";
+import { useAuth } from "../../hooks/useAuth";
 
 const ExerciseGrid = () => {
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);

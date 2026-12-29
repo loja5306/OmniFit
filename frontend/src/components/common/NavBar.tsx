@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { useAuth } from "../../contexts/AuthContext";
+import { useAuth } from "../../hooks/useAuth";
 import logo from "../../assets/omnifit-logo.svg";
 
 const NavBar = () => {

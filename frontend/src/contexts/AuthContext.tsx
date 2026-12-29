@@ -1,9 +1,7 @@
-import { createContext, useContext, useState } from "react";
-import type { AuthContextType } from "../types/authTypes";
+import { useState } from "react";
 import { TOKEN_KEY, ROLE_CLAIM } from "../utils/constants";
 import { useQueryClient } from "@tanstack/react-query";
-
-const AuthContext = createContext<AuthContextType | null>(null);
+import { AuthContext } from "../hooks/useAuth";
 
 function parseToken(token: string | null): {
   email: string | null;
@@ -52,12 +50,4 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       {children}
     </AuthContext.Provider>
   );
-}
-
-export function useAuth(): AuthContextType {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error("useAuth must be used within an AuthProvider");
-  }
-  return context;
 }
