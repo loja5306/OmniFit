@@ -45,11 +45,11 @@ jobs:
         timeout-minutes: 1
         run: until curl -sf http://localhost:7223/health; do sleep 2; done
 
-      - run: npm ci
+      - run: npm ci --ignore-scripts
         working-directory: frontend
-      - run: npm ci
+      - run: npm ci --ignore-scripts
         working-directory: e2e
-      - run: npx playwright install --with-deps chromium
+      - run: npm run install-browsers
         working-directory: e2e
-      - run: npx playwright test
+      - run: npm test
         working-directory: e2e
