@@ -68,17 +68,16 @@ namespace OmniFit.Infrastructure.Data
         public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
             var entries = ChangeTracker
-                .Entries()
-                .Where(e => e.Entity is BaseEntity &&
-                    (e.State == EntityState.Added) || (e.State == EntityState.Modified));
+                .Entries<BaseEntity>()
+                .Where(e => e.State == EntityState.Added || e.State == EntityState.Modified);
 
             foreach (var entry in entries)
             {
-                ((BaseEntity)entry.Entity).UpdatedOn = DateTimeOffset.UtcNow;
+                entry.Entity.UpdatedOn = DateTimeOffset.UtcNow;
 
                 if (entry.State == EntityState.Added)
                 {
-                    ((BaseEntity)entry.Entity).CreatedOn = DateTimeOffset.UtcNow;
+                    entry.Entity.CreatedOn = DateTimeOffset.UtcNow;
                 }
             }
 

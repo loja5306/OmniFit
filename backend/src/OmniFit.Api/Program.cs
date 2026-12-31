@@ -104,6 +104,7 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     await app.ApplyMigrationsAsync();
+    await app.SeedAdminAsync();
 }
 
 if (!builder.Environment.IsDevelopment()) 

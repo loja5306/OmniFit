@@ -50,3 +50,5 @@ terraform.rc
 
 .ssh
 .sonarqube
+
+e2e/auth
