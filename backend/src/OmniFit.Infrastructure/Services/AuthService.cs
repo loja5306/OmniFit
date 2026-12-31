@@ -22,7 +22,7 @@ namespace OmniFit.Infrastructure.Services
         {
             var user = await _userManager.FindByEmailAsync(request.Email);
 
-            if (user == null)
+            if (user == null || await _userManager.IsLockedOutAsync(user))
             {
                 throw new AuthenticationException("The email and/or password was incorrect");
             }
@@ -31,8 +31,11 @@ namespace OmniFit.Infrastructure.Services
 
             if (!validPassword)
             {
+                await _userManager.AccessFailedAsync(user);
                 throw new AuthenticationException("The email and/or password was incorrect");
             }
+
+            await _userManager.ResetAccessFailedCountAsync(user);
 
             var roles = await _userManager.GetRolesAsync(user);
 
