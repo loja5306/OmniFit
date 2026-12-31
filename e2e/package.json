@@ -21,6 +21,7 @@
   "homepage": "https://github.com/loja5306/OmniFit#readme",
   "devDependencies": {
     "@playwright/test": "^1.58.2",
-    "@types/node": "^25.5.0"
+    "@types/node": "^25.5.0",
+    "dotenv": "^18.0.10"
   }
 }
