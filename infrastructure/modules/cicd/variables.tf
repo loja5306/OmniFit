@@ -29,3 +29,11 @@ variable "ecs_execution_role_arn" {
 variable "migrations_task_definition_arn_without_revision" {
   type = string
 }
+
+variable "frontend_bucket_arn" {
+  type = string
+}
+
+variable "cloudfront_distribution_arn" {
+  type = string
+}

@@ -95,3 +95,35 @@ resource "aws_iam_role_policy" "backend" {
     ]
   })
 }
+
+resource "aws_iam_role" "frontend" {
+  name = "${var.name}-frontend-deploy-role"
+
+  assume_role_policy = aws_iam_role.backend.assume_role_policy
+}
+
+resource "aws_iam_role_policy" "frontend" {
+  name = "${var.name}-frontend-deploy-policy"
+  role = aws_iam_role.frontend.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = "s3:ListBucket"
+        Resource = var.frontend_bucket_arn
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["s3:PutObject", "s3:DeleteObject"]
+        Resource = "${var.frontend_bucket_arn}/*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = "cloudfront:CreateInvalidation"
+        Resource = var.cloudfront_distribution_arn
+      },
+    ]
+  })
+}

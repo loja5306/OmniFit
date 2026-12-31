@@ -1,0 +1,55 @@
+name: E2E Tests
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-24.04
+    env:
+      VITE_API_BASE_URL: http://localhost:7223
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Create Config
+        run: |
+          cat > .env <<'EOF'
+          POSTGRES_USER=ci
+          POSTGRES_PASSWORD=ciPassword123!
+          POSTGRES_DB=omnifit
+          SEED_ADMIN_EMAIL=e2e-admin@example.com
+          SEED_ADMIN_PASSWORD=Password123!
+          EOF
+          cat > backend/src/OmniFit.Api/appsettings.Development.json <<'EOF'
+          {
+            "Jwt": {
+              "Key": "ci-only-key-that-is-at-least-32-characters",
+              "Issuer": "omnifit_api",
+              "Audience": "omnifit_web"
+            }
+          }
+          EOF
+
+      - name: Start database and API
+        run: docker compose up -d --build db backend
+
+      - name: Wait for API
+        timeout-minutes: 1
+        run: until curl -sf http://localhost:7223/health; do sleep 2; done
+
+      - run: npm ci --ignore-scripts
+        working-directory: frontend
+      - run: npm ci --ignore-scripts
+        working-directory: e2e
+      - run: npm run install-browsers
+        working-directory: e2e
+      - run: npm test
+        working-directory: e2e

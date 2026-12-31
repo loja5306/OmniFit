@@ -94,4 +94,6 @@ module "cicd" {
   ecs_service_arn                                 = module.backend.ecs_service_arn
   ecs_execution_role_arn                          = module.backend.ecs_execution_role_arn
   migrations_task_definition_arn_without_revision = module.backend.migrations_task_definition_arn_without_revision
+  frontend_bucket_arn                             = module.frontend.frontend_bucket_arn
+  cloudfront_distribution_arn                     = module.frontend.cloudfront_distribution_arn
 }

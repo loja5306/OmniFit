@@ -6,48 +6,97 @@ on:
       - main
     paths:
       - frontend/**
+  pull_request:
+    branches:
+      - main
+    paths:
+      - frontend/**
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 jobs:
-  frontend-ci:
-    name: Frontend CI
-    runs-on: ubuntu-latest
+  test:
+    name: Test Frontend
+    runs-on: ubuntu-24.04
     container:
-      image: node:22
+      image: node:24
     defaults:
       run:
         working-directory: frontend
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout Repository
+        uses: actions/checkout@v4
 
-      - run: npm ci
+      - name: Install Dependencies
+        run: npm ci --ignore-scripts
 
-      - run: npm run build
+      - name: Lint Frontend
+        run: npm run lint
+
+      - name: Typecheck Frontend
+        run: npm run typecheck
+
+  build:
+    name: Build Frontend
+    needs: test
+    runs-on: ubuntu-24.04
+    container:
+      image: node:24
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Build Frontend
         env:
           VITE_API_BASE_URL: ${{ secrets.API_BASE_URL }}
+        run: npm run build
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload Build
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
         with:
           name: frontend-dist
           path: frontend/dist
 
-  frontend-cd:
+  deploy:
     name: Frontend CD
-    needs: frontend-ci
-    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+      contents: read
 
     steps:
-      - uses: actions/download-artifact@v4
+      - name: Download Artifact
+        uses: actions/download-artifact@v4
         with:
           name: frontend-dist
           path: dist
 
-      - uses: aws-actions/configure-aws-credentials@v4
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v6
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: eu-west-2
+          role-to-assume: ${{ vars.AWS_FRONTEND_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
 
-      - run: aws s3 sync dist s3://omnifit-frontend --delete
+      - name: Upload to S3
+        run: aws s3 sync dist s3://omnifit-frontend --delete
 
-      - run: aws cloudfront create-invalidation --distribution-id ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }} --paths /*
+      - name: Clear CloudFront Cache
+        env:
+          DISTRIBUTION_ID: ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }}
+        run: aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths "/*"
