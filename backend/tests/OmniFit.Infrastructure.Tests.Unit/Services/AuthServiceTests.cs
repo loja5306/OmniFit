@@ -51,6 +51,7 @@ namespace OmniFit.Infrastructure.Tests.Unit.Services
 
             //Assert
             result.Token.Should().Be(token);
+            await _userManager.Received(1).ResetAccessFailedCountAsync(identityUser);
         }
 
         [Fact]
@@ -82,6 +83,30 @@ namespace OmniFit.Infrastructure.Tests.Unit.Services
 
             _userManager.FindByEmailAsync(request.Email).Returns(identityUser);
             _userManager.CheckPasswordAsync(identityUser, request.Password).Returns(false);
+
+            //Act
+            Func<Task> result = async () => await _sut.LoginUserAsync(request);
+
+            //Assert
+            await result.Should().ThrowAsync<AuthenticationException>()
+                .WithMessage("The email and/or password was incorrect");
+            await _userManager.Received(1).AccessFailedAsync(identityUser);
+        }
+
+        [Fact]
+        public async Task LoginUserAsync_ShouldThrowException_WhenUserIsLockedOut()
+        {
+            //Arrange
+            var request = new LoginRequest("lukeatkinson@gmail.com", "Password123!");
+            var identityUser = new IdentityUser
+            {
+                UserName = request.Email,
+                Email = request.Email,
+            };
+
+            _userManager.FindByEmailAsync(request.Email).Returns(identityUser);
+            _userManager.IsLockedOutAsync(identityUser).Returns(true);
+            _userManager.CheckPasswordAsync(identityUser, request.Password).Returns(true);
 
             //Act
             Func<Task> result = async () => await _sut.LoginUserAsync(request);
